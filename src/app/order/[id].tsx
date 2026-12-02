@@ -14,7 +14,6 @@ import { Screen, Wrap } from '@/ui/Screen';
 type Order = {
   id: string;
   status: 'pending' | 'paid';
-  email: string;
   items: { name: string; qty: number; cents: number; lines: string[] }[];
   subtotal_cents: number;
   shipping_cents: number;
