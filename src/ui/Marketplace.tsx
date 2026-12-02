@@ -9,6 +9,7 @@ import { Image, Modal, ScrollView, Text, View } from 'react-native';
 import { attachment, charmCount, CHARM_NAMES, freeHole, placeFor, type Build } from '@/lib/build';
 import { searchCatalog, type CatalogItem, type CatalogKind } from '@/lib/catalog';
 import { saveIdea } from '@/lib/ideas';
+import { useAccount } from '@/state/account';
 import { money } from '@/lib/prices';
 import { useTheme } from '@/state/look';
 import { attachmentImage, charmImage } from '@/three/charms';
@@ -201,14 +202,20 @@ export function Shop({
   const [query, setQuery] = useState('');
   const [kind, setKind] = useState<CatalogKind | 'all'>('all');
   const [idea, setIdea] = useState('');
-  const [ideaState, setIdeaState] = useState<'idle' | 'sent' | 'empty' | 'failed'>('idle');
+  const [ideaState, setIdeaState] = useState<'idle' | 'sent' | 'empty' | 'bademail' | 'failed'>('idle');
+  // null until typed in: starts as the signed-in account's email
+  const [typedEmail, setTypedEmail] = useState<string | null>(null);
+  const account = useAccount();
+  const ideaEmail = typedEmail ?? account.user?.email ?? '';
 
   const found = searchCatalog(query, kind);
 
   const sendIdea = () => {
     const text = idea.trim();
     if (!text) return setIdeaState('empty');
-    saveIdea(text)
+    const email = ideaEmail.trim();
+    if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return setIdeaState('bademail');
+    saveIdea(text, email || undefined)
       .then(() => {
         setIdea('');
         setIdeaState('sent');
@@ -287,6 +294,21 @@ export function Shop({
                 maxLength={300}
                 multiline
               />
+              <Field
+                label="Your email"
+                optional
+                value={ideaEmail}
+                onChangeText={(v) => {
+                  setTypedEmail(v);
+                  if (ideaState !== 'idle') setIdeaState('idle');
+                }}
+                error={ideaState === 'bademail' ? 'Enter an email address, like name@example.com, or leave this empty.' : undefined}
+                keyboardType="email-address"
+                autoCapitalize="none"
+                autoComplete="email"
+                inputMode="email"
+              />
+              <Note>Add your email if you would like us to tell you when we make it. We will not use it for anything else.</Note>
               <Button kind="plain" label="Send idea" onPress={sendIdea} style={{ alignSelf: 'flex-start' }} />
               <View accessibilityLiveRegion="polite">{ideaState === 'sent' ? <P>Thanks. We have your idea.</P> : null}</View>
             </Card>

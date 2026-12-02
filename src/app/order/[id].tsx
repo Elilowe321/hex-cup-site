@@ -13,7 +13,8 @@ import { Screen, Wrap } from '@/ui/Screen';
 
 type Order = {
   id: string;
-  status: 'pending' | 'paid';
+  status: 'pending' | 'paid' | 'shipped';
+  tracking: string;
   items: { name: string; qty: number; cents: number; lines: string[] }[];
   subtotal_cents: number;
   shipping_cents: number;
@@ -43,7 +44,8 @@ export default function OrderPage() {
   }, [id, attempt]);
 
   // Once it is paid for, the cart is done with.
-  const paid = order?.status === 'paid';
+  const shipped = order?.status === 'shipped';
+  const paid = order?.status === 'paid' || shipped;
   useEffect(() => {
     if (paid && ready) clear();
   }, [paid, ready, clear]);
@@ -67,10 +69,12 @@ export default function OrderPage() {
   } else {
     body = (
       <>
-        <H1>{paid ? 'Thank you. Your order is in.' : 'Payment not finished'}</H1>
+        <H1>{shipped ? 'Your order is on its way' : paid ? 'Thank you. Your order is in.' : 'Payment not finished'}</H1>
         <View accessibilityLiveRegion="polite">
-          {paid ? (
-            <P color={t.c.muted}>Your payment went through and we are making your order. Keep the link to this page if you want to look at it again.</P>
+          {shipped ? (
+            <P color={t.c.muted}>{order.tracking ? `We have shipped your order. Tracking number: ${order.tracking}` : 'We have shipped your order.'}</P>
+          ) : paid ? (
+            <P color={t.c.muted}>Your payment went through and we are making your order. We have emailed you a confirmation and will email again when it ships.</P>
           ) : (
             <P color={t.c.muted}>We have not received payment for this order, so nothing has been charged. If you just paid, check again in a moment.</P>
           )}

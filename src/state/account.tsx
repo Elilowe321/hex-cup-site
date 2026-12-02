@@ -4,13 +4,15 @@ import { createContext, useContext, useEffect, useState, type ReactNode } from '
 
 import { api, ApiError } from '@/lib/api';
 
-type User = { email: string };
+type User = { email: string; admin: boolean };
 type AccountValue = {
   ready: boolean; // false until the server has answered "who am I"
   user: User | null;
   /** Each returns an error message to show, or null if it worked. */
   register: (email: string, password: string) => Promise<string | null>;
   login: (email: string, password: string) => Promise<string | null>;
+  /** Uses the code from a reset email to set a new password, and signs in. */
+  resetPassword: (token: string, password: string) => Promise<string | null>;
   logout: () => Promise<void>;
 };
 
@@ -27,9 +29,9 @@ export function AccountProvider({ children }: { children: ReactNode }) {
       .finally(() => setReady(true));
   }, []);
 
-  const send = async (path: string, email: string, password: string): Promise<string | null> => {
+  const send = async (path: string, body: object): Promise<string | null> => {
     try {
-      setUser(await api<User>(path, { body: { email, password } }));
+      setUser(await api<User>(path, { body }));
       return null;
     } catch (e) {
       return e instanceof ApiError ? e.message : 'Something went wrong. Please try again.';
@@ -39,8 +41,9 @@ export function AccountProvider({ children }: { children: ReactNode }) {
   const value: AccountValue = {
     ready,
     user,
-    register: (email, password) => send('/api/auth/register', email, password),
-    login: (email, password) => send('/api/auth/login', email, password),
+    register: (email, password) => send('/api/auth/register', { email, password }),
+    login: (email, password) => send('/api/auth/login', { email, password }),
+    resetPassword: (token, password) => send('/api/auth/reset', { token, password }),
     logout: async () => {
       try {
         await api('/api/auth/logout', { method: 'POST' });

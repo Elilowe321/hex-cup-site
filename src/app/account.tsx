@@ -30,7 +30,8 @@ export default function AccountPage() {
             <P>{account.user.email}</P>
             <Button kind="plain" label="Sign out" onPress={account.logout} style={{ alignSelf: 'flex-start' }} />
           </Card>
-          <Button label="Build a cup" href="/build" />
+          {account.user.admin ? <Button label="Admin dashboard" href="/admin" /> : null}
+          <Button kind={account.user.admin ? 'plain' : 'cta'} label="Build a cup" href="/build" />
         </Wrap>
       </Screen>
     );
@@ -97,6 +98,7 @@ export default function AccountPage() {
             ) : null}
           </View>
           <Button label={busy ? 'One moment…' : mode === 'new' ? 'Create account' : 'Sign in'} onPress={submit} disabled={busy} />
+          {mode === 'in' ? <Button kind="plain" label="Forgot your password?" href="/forgot" style={{ alignSelf: 'flex-start' }} /> : null}
         </Card>
         <Note>You do not need an account to build a cup or check out.</Note>
       </Wrap>

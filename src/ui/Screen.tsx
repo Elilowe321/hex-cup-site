@@ -12,7 +12,9 @@ import { useLook, useTheme } from '@/state/look';
 
 import { Note, Option, useWide, webBackground } from './kit';
 
-function NavLink({ href, label }: { href: '/' | '/build' | '/cart' | '/account'; label: string }) {
+type Path = '/' | '/build' | '/cart' | '/account' | '/admin' | '/returns' | '/privacy' | '/terms';
+
+function NavLink({ href, label }: { href: Path; label: string }) {
   const t = useTheme();
   return (
     <Link href={href} asChild>
@@ -55,6 +57,7 @@ export function Header() {
     <View accessibilityRole="navigation" style={{ flexDirection: 'row', alignItems: 'center', gap: 2 }}>
       <NavLink href="/build" label="Build" />
       <NavLink href="/cart" label={cart.count ? `Cart (${cart.count})` : 'Cart'} />
+      {account.user?.admin ? <NavLink href="/admin" label="Admin" /> : null}
       <NavLink href="/account" label={account.user ? 'Account' : 'Sign in'} />
     </View>
   );
@@ -81,12 +84,28 @@ export function Header() {
   );
 }
 
+function FootLink({ href, label }: { href: Path; label: string }) {
+  const t = useTheme();
+  return (
+    <Link href={href} asChild>
+      <Pressable accessibilityRole="link" style={{ minHeight: 44, paddingHorizontal: 12, justifyContent: 'center' }}>
+        <Text style={{ fontFamily: t.font.semi, fontSize: 15, color: t.c.ink, textDecorationLine: 'underline' }}>{label}</Text>
+      </Pressable>
+    </Link>
+  );
+}
+
 export function Footer() {
   const t = useTheme();
   return (
     <View style={{ borderTopWidth: t.id === 'pop' ? 3 : 1, borderTopColor: t.c.line, backgroundColor: t.c.card, padding: 24, gap: 6, alignItems: 'center' }}>
       <Text style={{ fontFamily: t.font.display, fontSize: 17, color: t.c.ink }}>{BRAND}</Text>
       <Note style={{ textAlign: 'center' }}>Made to order. Every part snaps on and off by hand.</Note>
+      <View accessibilityRole="navigation" accessibilityLabel="Policies" style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center' }}>
+        <FootLink href="/returns" label="Returns" />
+        <FootLink href="/privacy" label="Privacy" />
+        <FootLink href="/terms" label="Terms" />
+      </View>
       <Note style={{ textAlign: 'center' }}>© 2026 {BRAND}</Note>
     </View>
   );

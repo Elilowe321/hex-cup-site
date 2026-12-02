@@ -168,7 +168,7 @@ export default function CheckoutPage() {
           ) : null}
         </View>
         <Button kind="buy" label={paying ? 'Opening the payment page…' : `Pay ${money(cart.subtotal + PRICES.shipping)}`} onPress={pay} disabled={paying} />
-        <Note>We never see or store your card details.</Note>
+        <Note>We never see or store your card details. By paying you agree to our terms and returns policy, linked at the bottom of this page.</Note>
       </Card>
     </View>
   );
