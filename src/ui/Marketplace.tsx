@@ -65,7 +65,6 @@ export function AttachmentsSection({
       {onCup.map((id) => {
         const a = attachment(id);
         if (!a) return null;
-        const spot = build.parts[id].spot;
         return (
           <View key={id} style={divider}>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
@@ -75,18 +74,6 @@ export function AttachmentsSection({
               </P>
               <Button kind="plain" label="Remove" onPress={() => change({ parts: without(id) })} />
             </View>
-            {a.mounts.length > 1 ? (
-              <Seg
-                wide
-                label={`Where the ${a.name.toLowerCase()} goes`}
-                value={spot}
-                onChange={(v) => {
-                  const place = placeFor(build, id, v);
-                  if (place && v !== spot) change({ parts: { ...build.parts, [id]: place } });
-                }}
-                options={a.mounts.map((m) => ({ value: m.type, label: m.type === 'base' ? 'Under the base' : 'On the side' }))}
-              />
-            ) : null}
           </View>
         );
       })}
