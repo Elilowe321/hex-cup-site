@@ -1,4 +1,4 @@
-﻿# Hex Cup site
+﻿# Hexer site
 
 The store website: welcome page, 3D cup builder, cart, and checkout (up to the payment step).
 Built with Expo (React Native), so the same code can later become a phone app.

@@ -1,7 +1,7 @@
 // The cart.
 import { Image, Text, View } from 'react-native';
 
-import { buildLines, buildTotal, colorOf } from '@/lib/build';
+import { buildLines, buildTotal, colorOf, CUP } from '@/lib/build';
 import { money } from '@/lib/prices';
 import { useCart, type CartItem } from '@/state/cart';
 import { useTheme } from '@/state/look';
@@ -27,7 +27,7 @@ function ItemCard({ item }: { item: CartItem }) {
           )}
         </Stage>
         <View style={{ flex: 1, gap: 4 }}>
-          <H2>Hex cup, {color.name}</H2>
+          <H2>{CUP.name}, {color.name}</H2>
           {extras.length ? extras.map((l) => <Note key={l.label}>{l.label}</Note>) : <Note>Cup only</Note>}
         </View>
       </View>

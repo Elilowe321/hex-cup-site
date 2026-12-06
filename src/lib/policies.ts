@@ -4,7 +4,7 @@
 // work), change the words here and the UPDATED date.
 import { BRAND } from './build';
 
-export const CONTACT_EMAIL = 'info@yourdomain.com'; // TODO: the real address once the domain is bought
+export const CONTACT_EMAIL = 'info@drinkhexer.com';
 export const UPDATED = 'December 2, 2026';
 
 export type PolicySection = { heading: string; text?: string[]; list?: string[] };

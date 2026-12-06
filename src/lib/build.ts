@@ -5,11 +5,11 @@
 // come from the server when the site opens (see shop.ts).
 import { PRICES } from './prices';
 
-export const BRAND = 'HEX CUP'; // placeholder name, used in the header and footer
+export const BRAND = 'HEXER'; // used in the header and footer
 
 // ---- The cup. Filled from the server. Millimetres. ----
 export const CUP = {
-  name: 'Hex cup',
+  name: 'Hexer cup',
   model: '', // address of the 3D model file
   plugModel: '', // address of the smooth plug's model
   outerR: 41.75,
@@ -18,6 +18,7 @@ export const CUP = {
   rows: 4,
   bandZ0: 18, // height of the bottom row
   rowDz: 19, // height between rows
+  closed: [] as string[], // 'col_row' spots with no hole: the logo is pressed in there
   defaultParts: {} as Record<string, Placement>,
 };
 /** Degrees between neighbouring holes in a row. */
@@ -70,6 +71,7 @@ export type WallMount = {
   coverDeg: number; // how wide it is round the cup, in degrees
   clearDeg: number; // room it needs round the cup
   seatDz: number; // height of the model's zero point above its lower peg
+  across: number; // 0, or it has a second end this many holes round the cup (the strap)
   props: PropNode[];
 };
 export type BaseMount = {
@@ -117,17 +119,31 @@ function onWall(b: Build): { id: string; col: number; row: number; mount: WallMo
   }
   return out;
 }
-/** True if a peg is in this hole, so it cannot take a plug. */
+/** The columns an attachment touches the wall at: one, or two for something that reaches across. */
+export function endCols(col: number, mount: WallMount): number[] {
+  return mount.across ? [col, wrapCol(col + mount.across)] : [col];
+}
+/** How close (degrees) a direction is to the nearest end of a wall attachment. */
+function nearestEnd(p: { col: number; row: number; mount: WallMount }, angle: number): number {
+  return Math.min(...endCols(p.col, p.mount).map((c) => apart(angle, socketAngle(c, p.row))));
+}
+/** True if there is no hole here at all (the logo takes its place). */
+export function holeClosed(col: number, row: number): boolean {
+  return CUP.closed.includes(col + '_' + row);
+}
+/** True if a peg is in this hole (or there is no hole), so it cannot take a plug. */
 export function holeTaken(b: Build, col: number, row: number): boolean {
-  return onWall(b).some((p) => p.mount.pegs.includes(row - p.row) && apart(socketAngle(col, row), socketAngle(p.col, p.row)) < 1);
+  if (holeClosed(col, row)) return true;
+  return onWall(b).some((p) => p.mount.pegs.includes(row - p.row) && nearestEnd(p, socketAngle(col, row)) < 1);
 }
 /** True if an attachment sits over this hole, so it cannot take a charm. */
 export function holeBlocked(b: Build, col: number, row: number): boolean {
+  if (holeClosed(col, row)) return true;
   return onWall(b).some(
     (p) =>
       row >= p.row + p.mount.coverRows[0] &&
       row <= p.row + p.mount.coverRows[1] &&
-      apart(socketAngle(col, row), socketAngle(p.col, p.row)) <= p.mount.coverDeg / 2 + 0.5,
+      nearestEnd(p, socketAngle(col, row)) <= p.mount.coverDeg / 2 + 0.5,
   );
 }
 /** True if attachment `id` bumps into another one on the wall. */
@@ -135,7 +151,14 @@ function clashes(b: Build, id: string): boolean {
   const wall = onWall(b);
   const me = wall.find((p) => p.id === id);
   if (!me) return false;
-  return wall.some((p) => p.id !== id && apart(socketAngle(me.col, me.row), socketAngle(p.col, p.row)) < (me.mount.clearDeg + p.mount.clearDeg) / 2);
+  // one of its pegs would land where there is no hole
+  for (const key of CUP.closed) {
+    const [c, r] = key.split('_').map(Number);
+    if (me.mount.pegs.includes(r - me.row) && nearestEnd(me, socketAngle(c, r)) < 1) return true;
+  }
+  return wall.some(
+    (p) => p.id !== id && endCols(me.col, me.mount).some((c) => nearestEnd(p, socketAngle(c, me.row)) < (me.mount.clearDeg + p.mount.clearDeg) / 2),
+  );
 }
 /**
  * Makes room for the attachment that was just added or moved: on the wall it
@@ -239,7 +262,9 @@ export function plugCount(b: Build): number {
 /** In words, where an attachment sits: "under the base" or "on the side, spot 6, high". */
 export function placeText(id: string, p: Placement): string {
   if (p.spot === 'base') return 'under the base';
-  const rows = wallMount(attachment(id))?.rows ?? [];
+  const mount = wallMount(attachment(id));
+  if (mount?.across) return `over the top, from spot ${p.col + 1} to spot ${wrapCol(p.col + mount.across) + 1}`;
+  const rows = mount?.rows ?? [];
   const height = rows.length === 2 ? (p.row === rows[0] ? ', low' : ', high') : rows.length > 2 ? `, row ${p.row + 1}` : '';
   return `on the side, spot ${p.col + 1}${height}`;
 }

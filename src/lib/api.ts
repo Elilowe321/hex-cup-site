@@ -1,4 +1,4 @@
-// Talks to the Hex Cup server (the Server folder).
+// Talks to the Hexer server (the Server folder).
 //
 // The address comes from EXPO_PUBLIC_API_URL. With nothing set it uses the
 // server on this computer, which is what you want while developing.

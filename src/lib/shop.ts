@@ -22,6 +22,7 @@ type MountData = {
   cover_deg?: number;
   clear_deg?: number;
   seat_dz?: number;
+  across?: number;
   drop?: number;
   turn?: number;
 };
@@ -31,7 +32,7 @@ type ShopData = {
     name: string;
     model: string;
     plug_model: string;
-    geometry: { outer_r: number; wall: number; cols: number; rows: number; band_z0: number; row_dz: number };
+    geometry: { outer_r: number; wall: number; cols: number; rows: number; band_z0: number; row_dz: number; closed?: [number, number][] };
     default_parts: Record<string, Placement>;
   };
   colors: { id: string; name: string; hex: string }[];
@@ -56,6 +57,7 @@ function readMount(m: MountData): Mount | null {
       coverDeg: m.cover_deg ?? 10,
       clearDeg: m.clear_deg ?? 30,
       seatDz: m.seat_dz ?? 0,
+      across: m.across ?? 0,
     };
   }
   return null;
@@ -75,6 +77,7 @@ export async function loadShop(): Promise<void> {
     rows: g.rows,
     bandZ0: g.band_z0,
     rowDz: g.row_dz,
+    closed: (g.closed ?? []).map(([c, r]) => c + '_' + r),
     defaultParts: data.cup.default_parts ?? {},
   });
 

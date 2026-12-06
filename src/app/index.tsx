@@ -23,6 +23,7 @@ const STEPS = [
 const PARTS = [
   { title: 'Snack pocket', text: 'Hangs on the side of the cup and holds a snack bar. It sits a little away from your drink so it is easy to grab.' },
   { title: 'Puck holder', text: 'Snaps under the base and holds a round tin. Pull it off any time.' },
+  { title: 'Carry strap', text: 'A soft strap over the top. Carry the cup by it, then fold it down to drink.' },
   { title: 'Charms', text: 'Every hex hole takes a charm. Fill the whole cup or add just one.' },
   { title: 'Smooth plugs', text: 'Flush plugs for the holes you are not using. Pop one out whenever you want to add something there.' },
 ];

@@ -15,6 +15,7 @@ import {
   settle,
   socketAngle,
   socketZ,
+  endCols,
   wallMount,
   type BaseMount,
   type Build,
@@ -33,7 +34,8 @@ export type Parts = { cup: THREE.BufferGeometry; plug: THREE.BufferGeometry; mou
 let partsPromise: Promise<Parts> | null = null;
 
 async function fetchPart(url: string, creaseDeg: number): Promise<THREE.BufferGeometry> {
-  const res = await fetch(url);
+  // always check with the server, so a changed model is never shown from the browser's old copy
+  const res = await fetch(url, { cache: 'no-cache' });
   if (!res.ok) throw new Error('Could not load a 3D model');
   return partGeometry(new Float32Array(await res.arrayBuffer()), creaseDeg);
 }
@@ -521,12 +523,14 @@ export function createCupScene(canvas: HTMLCanvasElement, parts: Parts, opts: Sc
       puckRing.visible = true;
       return;
     }
-    const pegs = wallMount(attachment(id))?.pegs ?? [0];
-    pegs.slice(0, pegMarkers.length).forEach((up, i) => {
+    const mount = wallMount(attachment(id));
+    const holes: [number, number][] = [];
+    for (const col of mount ? endCols(spot.col, mount) : [spot.col]) for (const up of mount?.pegs ?? [0]) holes.push([col, spot.row + up]);
+    holes.slice(0, pegMarkers.length).forEach(([col, row], i) => {
       const k = pegMarkers[i];
       k.turn.visible = true;
-      k.turn.rotation.z = socketAngle(spot.col, spot.row + up) * DEG;
-      k.m.position.set(CUP.outerR + 3.6, 0, socketZ(spot.row + up));
+      k.turn.rotation.z = socketAngle(col, row) * DEG;
+      k.m.position.set(CUP.outerR + 3.6, 0, socketZ(row));
     });
   }
   // Tell the page about a change made on the cup, and show it straight away.

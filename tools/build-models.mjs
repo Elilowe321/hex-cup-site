@@ -1,14 +1,14 @@
 // Turns the STL parts exported from OpenSCAD into the files the 3D preview loads.
 //
-// Usage:  node tools/build-models.mjs "<folder with cup.stl, zyn_bottom.stl, zyn_side.stl, snack.stl, hex_plug.stl>"
+// Usage:  node tools/build-models.mjs "<folder with cup.stl, zyn_bottom.stl, zyn_side.stl, snack.stl, hex_plug.stl, strap.stl>"
 //
 // Each part becomes Server/files/models/<name>.bin: the raw triangle corners
 // (three corners of three numbers each) as 32-bit floats.
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-const PARTS = ['cup', 'zyn_bottom', 'zyn_side', 'snack', 'hex_plug'];
+const PARTS = ['cup', 'zyn_bottom', 'zyn_side', 'snack', 'hex_plug', 'strap'];
 const src = process.argv[2];
 if (!src) {
   console.error('Give the folder that holds the STL files.');
@@ -36,6 +36,10 @@ function readStl(path) {
 }
 
 for (const name of PARTS) {
+  if (!existsSync(join(src, `${name}.stl`))) {
+    console.log(`${name}: no STL in that folder, left as it was`);
+    continue;
+  }
   const floats = readStl(join(src, `${name}.stl`));
   writeFileSync(join(out, `${name}.bin`), Buffer.from(floats.buffer));
   console.log(`${name}: ${floats.length / 9} triangles`);
