@@ -176,6 +176,7 @@ export default function AdminPage() {
   const [tab, setTab] = useState<Tab>('paid');
   const [reload, setReload] = useState(0);
   const [counts, setCounts] = useState<Counts | null>(null);
+  const [newIdeas, setNewIdeas] = useState<number | null>(null); // ideas nobody has looked at yet
   const [shown, setShown] = useState<{ tab: Tab; orders: Order[]; ideas: Idea[] } | null>(null);
   const [failed, setFailed] = useState(false);
 
@@ -184,9 +185,15 @@ export default function AdminPage() {
     let cancelled = false;
     const load =
       tab === 'ideas'
-        ? api<{ ideas: Idea[] }>('/api/admin/ideas').then((r) => ({ tab, orders: [], ideas: r.ideas }))
-        : api<{ orders: Order[]; counts: Counts }>(`/api/admin/orders?status=${tab}`).then((r) => {
-            if (!cancelled) setCounts(r.counts);
+        ? api<{ ideas: Idea[]; new_ideas: number }>('/api/admin/ideas').then((r) => {
+            if (!cancelled) setNewIdeas(r.new_ideas);
+            return { tab, orders: [], ideas: r.ideas };
+          })
+        : api<{ orders: Order[]; counts: Counts; new_ideas: number }>(`/api/admin/orders?status=${tab}`).then((r) => {
+            if (!cancelled) {
+              setCounts(r.counts);
+              setNewIdeas(r.new_ideas);
+            }
             return { tab, orders: r.orders, ideas: [] };
           });
     load
@@ -253,7 +260,7 @@ export default function AdminPage() {
             { value: 'paid' as Tab, label: `To make${n('paid')}` },
             { value: 'shipped' as Tab, label: `Shipped${n('shipped')}` },
             { value: 'pending' as Tab, label: `Not paid${n('pending')}` },
-            { value: 'ideas' as Tab, label: 'Ideas' },
+            { value: 'ideas' as Tab, label: `Ideas${newIdeas === null ? '' : ` (${newIdeas})`}` },
           ]}
         />
         {tab === 'pending' ? <Note>These people started checkout but did not finish paying. Do not make these.</Note> : null}
