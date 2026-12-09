@@ -17,8 +17,8 @@ export default function BuildPage() {
   const cart = useCart();
   // Wait for the saved cart, so "edit" can find its item.
   if (!cart.ready) return <Screen fixed>{null}</Screen>;
-  const editing = cart.items.find((i) => i.id === params.edit);
-  return <Builder key={editing?.id ?? params.b ?? 'new'} initial={editing ? editing.build : decodeBuild(params.b)} editId={editing?.id} />;
+  const editing = cart.items.find((i) => i.id === params.edit && i.build);
+  return <Builder key={editing?.id ?? params.b ?? 'new'} initial={editing?.build ?? decodeBuild(params.b)} editId={editing?.id} />;
 }
 
 function Toggle({ value, onChange, label }: { value: boolean; onChange: (v: boolean) => void; label: string }) {

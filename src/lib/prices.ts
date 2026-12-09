@@ -4,7 +4,6 @@
 export const PRICES = {
   cup: 0,
   plugs: 0, // one set, however many holes are empty
-  shipping: 0, // flat rate
   charms: {} as Record<string, number>, // each charm by id
 };
 

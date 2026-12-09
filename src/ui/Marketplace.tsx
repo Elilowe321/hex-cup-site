@@ -2,8 +2,9 @@
 //  - AttachmentsSection: the card in the side panel. It lists what is on the cup
 //    and has the button that opens the shop.
 //  - Shop: the full-screen shop that opens over the builder, with search,
-//    product cards, and a box for sending in ideas.
-import { useState } from 'react';
+//    product cards, and a box for sending in ideas. "Preview on cup" on an
+//    attachment's card shows that attachment alone on a cup.
+import { useMemo, useState } from 'react';
 import { Image, Modal, ScrollView, Text, View } from 'react-native';
 
 import { attachment, charmCount, CHARM_NAMES, freeHole, placeFor, type Build } from '@/lib/build';
@@ -14,6 +15,7 @@ import { money } from '@/lib/prices';
 import { useTheme } from '@/state/look';
 import { attachmentImage, charmImage } from '@/three/charms';
 
+import { CupView } from './CupView';
 import { Button, Card, Field, H1, H2, Note, P, Row, Seg, Stepper, useWide, webBackground } from './kit';
 
 type Change = (patch: Partial<Build>) => void;
@@ -103,7 +105,28 @@ export function AttachmentsSection({
 // ---------------------------------------------------------------------------
 // The shop
 // ---------------------------------------------------------------------------
-function ProductCard({ item, build, colorHex, change }: { item: CatalogItem; build: Build; colorHex: string; change: Change }) {
+/** Adds the attachment to the cup, or takes it off if it is already on. */
+function toggleAttachment(build: Build, id: string, change: Change) {
+  const parts = { ...build.parts };
+  const place = placeFor(build, id);
+  if (parts[id]) delete parts[id];
+  else if (place) parts[id] = place;
+  change({ parts });
+}
+
+function ProductCard({
+  item,
+  build,
+  colorHex,
+  change,
+  onPreview,
+}: {
+  item: CatalogItem;
+  build: Build;
+  colorHex: string;
+  change: Change;
+  onPreview: () => void;
+}) {
   const t = useTheme();
   const wide = useWide(700);
   const picture = pictureOf(item, colorHex);
@@ -111,17 +134,12 @@ function ProductCard({ item, build, colorHex, change }: { item: CatalogItem; bui
   let action;
   if (item.kind === 'attachment') {
     const on = !!build.parts[item.id];
-    const toggle = () => {
-      const parts = { ...build.parts };
-      const place = placeFor(build, item.id);
-      if (on) delete parts[item.id];
-      else if (place) parts[item.id] = place;
-      change({ parts });
-    };
-    action = on ? (
-      <Button kind="plain" label={`Remove ${item.name.toLowerCase()}`} onPress={toggle} />
-    ) : (
-      <Button label="Add to cup" onPress={toggle} />
+    const toggle = () => toggleAttachment(build, item.id, change);
+    action = (
+      <View style={{ gap: 8 }}>
+        {on ? <Button kind="plain" label={`Remove ${item.name.toLowerCase()}`} onPress={toggle} /> : <Button label="Add to cup" onPress={toggle} />}
+        <Button kind="plain" label="Preview on cup" onPress={onPreview} />
+      </View>
     );
   } else {
     const n = countOf(build, item.id);
@@ -171,6 +189,54 @@ function ProductCard({ item, build, colorHex, change }: { item: CatalogItem; bui
   );
 }
 
+// One attachment alone on a cup, in 3D. Fills whatever it is put in (the shop
+// window in the builder, or a window of its own on the shop page) until closed.
+export function AttachmentPreview({
+  item,
+  color,
+  action,
+  onClose,
+}: {
+  item: CatalogItem;
+  color: string; // colour id for the cup and the attachment
+  action: { label: string; kind: 'cta' | 'plain'; onPress: () => void };
+  onClose: () => void;
+}) {
+  const t = useTheme();
+  const wide = useWide(900);
+  // a cup in that colour, with nothing on it but this attachment
+  const alone = useMemo<Build>(() => {
+    const empty: Build = { color, plugs: false, charms: {}, parts: {} };
+    const place = placeFor(empty, item.id);
+    return place ? { ...empty, parts: { [item.id]: place } } : empty;
+  }, [color, item.id]);
+
+  return (
+    <View style={[{ position: 'absolute', top: 0, right: 0, bottom: 0, left: 0, backgroundColor: t.c.ground }, webBackground(t.groundImage)]}>
+      <View
+        style={{
+          flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12,
+          paddingHorizontal: wide ? 24 : 16, paddingVertical: 12, backgroundColor: t.c.card,
+          borderBottomWidth: t.id === 'pop' ? 3 : 1, borderBottomColor: t.c.line,
+        }}>
+        <H1 size={26}>{item.name}</H1>
+        <Button kind="plain" label="Back" onPress={onClose} style={{ minHeight: 44 }} />
+      </View>
+      <View style={[{ flex: 1, minHeight: 240, backgroundColor: t.c.stage }, webBackground(t.stageImage)]}>
+        <CupView build={alone} />
+      </View>
+      <View style={{ gap: 10, padding: wide ? 24 : 16, backgroundColor: t.c.card, borderTopWidth: t.id === 'pop' ? 3 : 1, borderTopColor: t.c.line }}>
+        <Row>
+          <P strong>{money(item.cents)}</P>
+          <Note>Drag to spin the cup.</Note>
+        </Row>
+        {item.about ? <Note>{item.about}</Note> : null}
+        <Button kind={action.kind} label={action.label} onPress={action.onPress} />
+      </View>
+    </View>
+  );
+}
+
 export function Shop({
   open,
   onClose,
@@ -190,6 +256,7 @@ export function Shop({
   const [kind, setKind] = useState<CatalogKind | 'all'>('all');
   const [idea, setIdea] = useState('');
   const [ideaState, setIdeaState] = useState<'idle' | 'sent' | 'empty' | 'bademail' | 'failed'>('idle');
+  const [previewing, setPreviewing] = useState<CatalogItem | null>(null);
   // null until typed in: starts as the signed-in account's email
   const [typedEmail, setTypedEmail] = useState<string | null>(null);
   const account = useAccount();
@@ -211,7 +278,7 @@ export function Shop({
   };
 
   return (
-    <Modal visible={open} transparent animationType="fade" onRequestClose={onClose}>
+    <Modal visible={open} transparent animationType="fade" onRequestClose={() => (previewing ? setPreviewing(null) : onClose())}>
       <View style={{ flex: 1, backgroundColor: 'rgba(10, 14, 18, 0.6)', padding: wide ? 32 : 0, alignItems: 'center' }}>
         <View
           accessibilityViewIsModal
@@ -259,7 +326,7 @@ export function Shop({
 
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: wide ? 16 : 10 }}>
               {found.map((item) => (
-                <ProductCard key={item.id} item={item} build={build} colorHex={colorHex} change={change} />
+                <ProductCard key={item.id} item={item} build={build} colorHex={colorHex} change={change} onPreview={() => setPreviewing(item)} />
               ))}
             </View>
 
@@ -300,6 +367,21 @@ export function Shop({
               <View accessibilityLiveRegion="polite">{ideaState === 'sent' ? <P>Thanks. We have your idea.</P> : null}</View>
             </Card>
           </ScrollView>
+          {previewing ? (
+            <AttachmentPreview
+              item={previewing}
+              color={build.color}
+              action={{
+                kind: build.parts[previewing.id] ? 'plain' : 'cta',
+                label: build.parts[previewing.id] ? `Remove ${previewing.name.toLowerCase()} from your cup` : 'Add to cup',
+                onPress: () => {
+                  toggleAttachment(build, previewing.id, change);
+                  setPreviewing(null);
+                },
+              }}
+              onClose={() => setPreviewing(null)}
+            />
+          ) : null}
         </View>
       </View>
     </Modal>

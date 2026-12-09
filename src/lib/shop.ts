@@ -24,6 +24,7 @@ type MountData = {
   seat_dz?: number;
   across?: number;
   drop?: number;
+  stack?: boolean;
   turn?: number;
 };
 type ShopData = {
@@ -45,7 +46,7 @@ type ShopData = {
 /** Reads one way of mounting. A kind this version of the site does not know is skipped. */
 function readMount(m: MountData): Mount | null {
   const shared = { model: m.model, crease: m.crease ?? 40, props: m.props ?? [] };
-  if (m.type === 'base') return { type: 'base', ...shared, drop: m.drop ?? 0, turn: m.turn ?? 0 };
+  if (m.type === 'base') return { type: 'base', ...shared, drop: m.drop ?? 0, turn: m.turn ?? 0, stack: m.stack ?? false };
   if (m.type === 'wall' && m.rows?.length) {
     const pegs = m.pegs ?? [0];
     return {
@@ -114,7 +115,6 @@ export async function loadShop(): Promise<void> {
 
   PRICES.cup = data.prices.cup ?? 0;
   PRICES.plugs = data.prices.plugs ?? 0;
-  PRICES.shipping = data.prices.shipping ?? 0;
   for (const key of Object.keys(PRICES.charms)) delete PRICES.charms[key];
   for (const c of data.charms) PRICES.charms[c.id] = c.cents;
   setSamplePrices(data.sample_prices);

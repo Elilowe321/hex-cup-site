@@ -79,6 +79,7 @@ export type BaseMount = {
   model: string;
   crease: number;
   drop: number; // how much taller it makes the cup
+  stack: boolean; // it has the cup's socket on its own underside, so one more part can go under it
   turn: number; // degrees
   props: PropNode[];
 };
@@ -94,6 +95,20 @@ export function wallMount(a: Attachment | undefined): WallMount | undefined {
 }
 export function baseMount(a: Attachment | undefined): BaseMount | undefined {
   return a?.mounts.find((m): m is BaseMount => m.type === 'base');
+}
+
+/**
+ * Under the cup there is room for two parts at most: one that has a socket of
+ * its own underneath (the puck holder) and one that does not (the sand spike),
+ * which then plugs in below the first.
+ */
+function stacks(id: string): boolean {
+  return !!baseMount(attachment(id))?.stack;
+}
+/** The parts under the cup, the one touching the cup first. */
+export function baseStack(b: Build): string[] {
+  const under = Object.keys(b.parts).filter((id) => b.parts[id].spot === 'base' && baseMount(attachment(id)));
+  return [...under.filter(stacks), ...under.filter((id) => !stacks(id))];
 }
 
 // ---- A build ----
@@ -162,14 +177,17 @@ function clashes(b: Build, id: string): boolean {
 }
 /**
  * Makes room for the attachment that was just added or moved: on the wall it
- * slides round to the nearest free spot; under the base it replaces whatever was there.
+ * slides round to the nearest free spot; under the base it replaces the part of
+ * its own kind (see baseStack) and leaves the other.
  */
 export function settle(b: Build, moved: string): Build {
   const p = b.parts[moved];
   if (!p) return b;
   if (p.spot === 'base') {
     const parts: Record<string, Placement> = {};
-    for (const id of Object.keys(b.parts)) if (id === moved || b.parts[id].spot !== 'base') parts[id] = b.parts[id];
+    for (const id of Object.keys(b.parts)) {
+      if (id === moved || b.parts[id].spot !== 'base' || stacks(id) !== stacks(moved)) parts[id] = b.parts[id];
+    }
     return { ...b, parts };
   }
   if (!clashes(b, moved)) return b;
@@ -202,14 +220,15 @@ export function tidy(input: Build): Build {
     if (old.puck) given.puck = old.puckSide ? { spot: 'wall', col: old.puckCol ?? 0, row: 1 } : { spot: 'base' };
   }
   const parts: Record<string, Placement> = {};
-  let baseUsed = false;
+  const baseUsed = { stacking: false, plain: false };
   for (const id of Object.keys(given)) {
     const p = given[id];
     const a = attachment(id);
     if (!a || !p) continue;
     if (p.spot === 'base') {
-      if (!baseMount(a) || baseUsed) continue;
-      baseUsed = true;
+      const kind = stacks(id) ? 'stacking' : 'plain';
+      if (!baseMount(a) || baseUsed[kind]) continue;
+      baseUsed[kind] = true;
       parts[id] = { spot: 'base' };
     } else if (p.spot === 'wall') {
       const m = wallMount(a);
@@ -260,8 +279,12 @@ export function plugCount(b: Build): number {
 }
 
 /** In words, where an attachment sits: "under the base" or "on the side, spot 6, high". */
-export function placeText(id: string, p: Placement): string {
-  if (p.spot === 'base') return 'under the base';
+export function placeText(id: string, p: Placement, b?: Build): string {
+  if (p.spot === 'base') {
+    const above = b ? baseStack(b) : [];
+    const holder = above.indexOf(id) > 0 ? attachment(above[0]) : undefined;
+    return holder ? `under the ${holder.name.toLowerCase()}` : 'under the base';
+  }
   const mount = wallMount(attachment(id));
   if (mount?.across) return `over the top, from spot ${p.col + 1} to spot ${wrapCol(p.col + mount.across) + 1}`;
   const rows = mount?.rows ?? [];
@@ -274,7 +297,7 @@ export function buildLines(b: Build): Line[] {
   const lines: Line[] = [{ label: `${CUP.name}, ${colorOf(b.color).name}`, cents: PRICES.cup }];
   for (const id of Object.keys(b.parts)) {
     const a = attachment(id);
-    if (a) lines.push({ label: `${a.name}, ${placeText(id, b.parts[id])}`, cents: a.cents });
+    if (a) lines.push({ label: `${a.name}, ${placeText(id, b.parts[id], b)}`, cents: a.cents });
   }
   if (b.plugs) lines.push({ label: `Smooth plugs, set of ${plugCount(b)}`, cents: PRICES.plugs });
   const n = charmCount(b);

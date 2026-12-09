@@ -1,6 +1,6 @@
 // Turns the STL parts exported from OpenSCAD into the files the 3D preview loads.
 //
-// Usage:  node tools/build-models.mjs "<folder with cup.stl, zyn_bottom.stl, zyn_side.stl, snack.stl, hex_plug.stl, strap.stl>"
+// Usage:  node tools/build-models.mjs "<folder with the STL files, named like the PARTS list below>"
 //
 // Each part becomes Server/files/models/<name>.bin: the raw triangle corners
 // (three corners of three numbers each) as 32-bit floats.
@@ -8,7 +8,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-const PARTS = ['cup', 'zyn_bottom', 'zyn_side', 'snack', 'hex_plug', 'strap'];
+const PARTS = ['cup', 'zyn_bottom', 'zyn_side', 'snack', 'hex_plug', 'strap', 'sunglasses', 'stick_holder', 'card_case', 'tee_holder', 'pencil', 'name_tag', 'key_hook', 'clip_loop', 'lighter', 'sand_spike'];
 const src = process.argv[2];
 if (!src) {
   console.error('Give the folder that holds the STL files.');

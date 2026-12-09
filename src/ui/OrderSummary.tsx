@@ -2,16 +2,20 @@
 import type { ReactNode } from 'react';
 import { View } from 'react-native';
 
-import { money, PRICES, samplePrices } from '@/lib/prices';
+import { money, samplePrices } from '@/lib/prices';
 import { useCart } from '@/state/cart';
 import { useTheme } from '@/state/look';
 
 import { Card, H2, Note, P } from './kit';
 
-export function OrderSummary({ children, showShipping }: { children?: ReactNode; showShipping?: boolean }) {
+/**
+ * `shipping` is the cost in cents once the server has worked it out from the
+ * address. Leave it out before then: the card shows a subtotal instead of a total.
+ */
+export function OrderSummary({ children, shipping }: { children?: ReactNode; shipping?: number | null }) {
   const t = useTheme();
   const cart = useCart();
-  const total = cart.subtotal + (showShipping ? PRICES.shipping : 0);
+  const known = typeof shipping === 'number';
   const line = (label: string, value: string) => (
     <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 12 }}>
       <P color={t.c.summaryInk}>{label}</P>
@@ -22,8 +26,8 @@ export function OrderSummary({ children, showShipping }: { children?: ReactNode;
     <Card summary>
       <H2 color={t.c.summaryInk}>Order summary</H2>
       <View style={{ gap: 8 }}>
-        {line(cart.count === 1 ? '1 cup' : `${cart.count} cups`, money(cart.subtotal))}
-        {line('Shipping', showShipping ? money(PRICES.shipping) : 'Added at checkout')}
+        {line(cart.count === 1 ? '1 item' : `${cart.count} items`, money(cart.subtotal))}
+        {line('Shipping', known ? money(shipping) : 'Worked out from your address')}
       </View>
       <View
         style={{
@@ -31,10 +35,10 @@ export function OrderSummary({ children, showShipping }: { children?: ReactNode;
           borderTopWidth: t.id === 'pop' ? 3 : 1, borderTopColor: t.c.summaryLine,
         }}>
         <P strong color={t.c.summaryInk} style={{ fontSize: 18 }}>
-          {showShipping ? 'Total' : 'Subtotal'}
+          {known ? 'Total' : 'Subtotal'}
         </P>
         <P strong color={t.c.summaryInk} style={{ fontSize: 18 }}>
-          {money(total)}
+          {money(cart.subtotal + (known ? shipping : 0))}
         </P>
       </View>
       {children}

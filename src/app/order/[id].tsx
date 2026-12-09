@@ -106,7 +106,10 @@ export default function OrderPage() {
           </View>
         </Card>
         {paid ? (
-          <Button label="Build another cup" href="/build" />
+          <View style={{ gap: 12 }}>
+            <Button label="Build another cup" href="/build" />
+            <Button kind="plain" label="Shop attachments" href="/shop" />
+          </View>
         ) : (
           <View style={{ gap: 12 }}>
             <Button label="Check again" onPress={again} />

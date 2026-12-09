@@ -4,10 +4,9 @@ import { useState } from 'react';
 import { Linking, Platform, View } from 'react-native';
 
 import { api, ApiError } from '@/lib/api';
-import { buildTotal, colorOf, CUP } from '@/lib/build';
-import { money, PRICES } from '@/lib/prices';
+import { money } from '@/lib/prices';
 import { useAccount } from '@/state/account';
-import { useCart } from '@/state/cart';
+import { itemCents, itemName, orderItems, useCart } from '@/state/cart';
 import { useTheme } from '@/state/look';
 import { Button, Card, Field, H1, H2, Note, P, useWide } from '@/ui/kit';
 import { OrderSummary } from '@/ui/OrderSummary';
@@ -36,6 +35,10 @@ export default function CheckoutPage() {
   const [errors, setErrors] = useState<Partial<Record<keyof Form, string>>>({});
   const [step, setStep] = useState<'details' | 'payment'>('details');
   const [paying, setPaying] = useState(false);
+  // what shipping costs to the address typed in; null until the server has worked it out
+  const [shipping, setShipping] = useState<number | null>(null);
+  const [quoting, setQuoting] = useState(false);
+  const [quoteError, setQuoteError] = useState('');
   const [payError, setPayError] = useState('');
   const account = useAccount();
   const accountEmail = account.user?.email;
@@ -53,18 +56,35 @@ export default function CheckoutPage() {
         <Wrap max={640} style={{ paddingVertical: 64, gap: 16, alignItems: 'center' }}>
           <H1 style={{ textAlign: 'center' }}>Nothing to check out yet</H1>
           <P color={t.c.muted} style={{ textAlign: 'center' }}>
-            Build a cup first, then come back here.
+            Add something to your cart first, then come back here.
           </P>
           <Button label="Build your cup" href="/build" style={{ minWidth: 220 }} />
+          <Button kind="plain" label="Shop attachments" href="/shop" style={{ minWidth: 220 }} />
         </Wrap>
       </Screen>
     );
   }
 
-  const submit = () => {
+  // The server works out shipping from the weight of the cart and the ZIP code.
+  const submit = async () => {
     const found = check(form);
     setErrors(found);
-    if (Object.keys(found).length === 0) setStep('payment');
+    if (Object.keys(found).length) return;
+    setQuoting(true);
+    setQuoteError('');
+    try {
+      const quote = await api<{ shipping_cents: number }>('/api/shipping/quote', { body: { zip: form.zip.trim(), items: orderItems(cart.items) } });
+      setShipping(quote.shipping_cents);
+      setStep('payment');
+    } catch (e) {
+      setQuoteError(e instanceof ApiError ? e.message : 'We could not work out shipping. Please try again.');
+    } finally {
+      setQuoting(false);
+    }
+  };
+  const changeDetails = () => {
+    setShipping(null);
+    setStep('details');
   };
   const errorCount = Object.values(errors).filter(Boolean).length;
 
@@ -77,7 +97,7 @@ export default function CheckoutPage() {
         body: {
           email: form.email.trim(),
           ship_to: { name: form.name, address1: form.address1, address2: form.address2, city: form.city, state: form.state, zip: form.zip },
-          items: cart.items.map((i) => ({ build: i.build, qty: i.qty })),
+          items: orderItems(cart.items),
         },
       });
       if (Platform.OS === 'web') window.location.assign(url);
@@ -138,7 +158,15 @@ export default function CheckoutPage() {
           {errorCount === 1 ? 'One field needs fixing above.' : `${errorCount} fields need fixing above.`}
         </P>
       ) : null}
-      <Button label="Continue to payment" onPress={submit} />
+      <View accessibilityLiveRegion="polite">
+        {quoteError ? (
+          <P strong color={t.c.error}>
+            {quoteError}
+          </P>
+        ) : null}
+      </View>
+      <Button label={quoting ? 'Working out shipping…' : 'Continue to payment'} onPress={submit} disabled={quoting} />
+      <Note>Shipping is worked out from your ZIP code and shown before you pay.</Note>
     </View>
   );
 
@@ -155,7 +183,7 @@ export default function CheckoutPage() {
           {form.city}, {form.state.toUpperCase()} {form.zip}
         </P>
         <Note>{form.email}</Note>
-        <Button kind="plain" label="Change details" onPress={() => setStep('details')} style={{ alignSelf: 'flex-start' }} />
+        <Button kind="plain" label="Change details" onPress={changeDetails} style={{ alignSelf: 'flex-start' }} />
       </Card>
       <Card>
         <H2>Payment</H2>
@@ -167,7 +195,7 @@ export default function CheckoutPage() {
             </P>
           ) : null}
         </View>
-        <Button kind="buy" label={paying ? 'Opening the payment page…' : `Pay ${money(cart.subtotal + PRICES.shipping)}`} onPress={pay} disabled={paying} />
+        <Button kind="buy" label={paying ? 'Opening the payment page…' : `Pay ${money(cart.subtotal + (shipping ?? 0))}`} onPress={pay} disabled={paying} />
         <Note>We never see or store your card details. By paying you agree to our terms and returns policy, linked at the bottom of this page.</Note>
       </Card>
     </View>
@@ -180,14 +208,14 @@ export default function CheckoutPage() {
         <View style={{ flexDirection: wide ? 'row' : 'column', alignItems: wide ? 'flex-start' : 'stretch', gap: 20 }}>
           <View style={{ flex: wide ? 1 : undefined }}>{step === 'details' ? details : payment}</View>
           <View style={{ width: wide ? 380 : undefined, gap: 16 }}>
-            <OrderSummary showShipping>
+            <OrderSummary shipping={step === 'payment' ? shipping : null}>
               <View style={{ gap: 6 }}>
                 {cart.items.map((i) => (
                   <View key={i.id} style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 12 }}>
                     <Note color={t.c.summaryNote} style={{ flex: 1 }}>
-                      {i.qty} × {CUP.name}, {colorOf(i.build.color).name}
+                      {i.qty} × {itemName(i)}
                     </Note>
-                    <Note color={t.c.summaryNote}>{money(buildTotal(i.build) * i.qty)}</Note>
+                    <Note color={t.c.summaryNote}>{money(itemCents(i) * i.qty)}</Note>
                   </View>
                 ))}
               </View>

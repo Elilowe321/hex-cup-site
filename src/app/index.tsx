@@ -149,6 +149,13 @@ export default function Home() {
             See it in 3D as you go. Spin it, move the parts, add charms.
           </Note>
           <Button label="Open the builder" kind="buy" href="/build" style={{ minWidth: 220 }} />
+          <Link href="/shop" asChild>
+            <Pressable accessibilityRole="link" style={{ minHeight: 44, justifyContent: 'center' }}>
+              <Note color={t.c.summaryNote} style={{ textAlign: 'center', fontSize: 16, textDecorationLine: 'underline' }}>
+                Already have a cup? Shop attachments and charms
+              </Note>
+            </Pressable>
+          </Link>
         </Card>
       </Wrap>
     </Screen>

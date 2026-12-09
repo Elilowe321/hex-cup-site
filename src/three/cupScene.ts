@@ -7,6 +7,7 @@ import {
   attachment,
   ATTACHMENTS,
   baseMount,
+  baseStack,
   colorOf,
   CUP,
   holeBlocked,
@@ -372,13 +373,18 @@ export function createCupScene(canvas: HTMLCanvasElement, parts: Parts, opts: Sc
     const b = build;
     rubber.color.copy(srgb(colorOf(b.color).hex));
 
-    let drop = 0; // how far an attachment under the cup lifts it
+    // Parts under the cup hang one below the other; together they lift the cup by `drop`.
+    let drop = 0;
+    const under = baseStack(b);
+    under.forEach((id) => {
+      const base = views.find((v) => v.id === id)?.base;
+      if (!base) return;
+      drop += base.mount.drop;
+      base.group.position.z = -drop;
+    });
     views.forEach((v) => {
       const p = b.parts[v.id];
-      if (v.base) {
-        v.base.group.visible = p?.spot === 'base';
-        if (v.base.group.visible) drop = v.base.mount.drop;
-      }
+      if (v.base) v.base.group.visible = under.includes(v.id);
       if (v.wall) {
         v.wall.turn.visible = p?.spot === 'wall';
         if (p?.spot === 'wall') {

@@ -2,7 +2,7 @@
 // the page content, and the footer.
 import { Link } from 'expo-router';
 import type { ReactNode } from 'react';
-import { Pressable, ScrollView, Text, View } from 'react-native';
+import { Image, Pressable, ScrollView, Text, View } from 'react-native';
 
 import { BRAND } from '@/lib/build';
 import { LOOK_IDS, THEMES } from '@/lib/themes';
@@ -12,7 +12,7 @@ import { useLook, useTheme } from '@/state/look';
 
 import { Note, Option, useWide, webBackground } from './kit';
 
-type Path = '/' | '/build' | '/cart' | '/account' | '/admin' | '/returns' | '/privacy' | '/terms';
+type Path = '/' | '/build' | '/shop' | '/cart' | '/account' | '/admin' | '/returns' | '/privacy' | '/terms';
 
 function NavLink({ href, label }: { href: Path; label: string }) {
   const t = useTheme();
@@ -43,19 +43,20 @@ export function Header() {
   const cart = useCart();
   const account = useAccount();
   const wide = useWide(900);
+  const roomy = useWide(480); // on a narrow phone the mark stands alone, to leave room for the links
   const brand = (
     <Link href="/" asChild>
       <Pressable accessibilityRole="link" accessibilityLabel={`${BRAND} home`} style={{ flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 44 }}>
-        <Text aria-hidden style={{ fontSize: 24, lineHeight: 28, color: t.c.accent }}>
-          ⬢
-        </Text>
-        <Text style={{ fontFamily: t.font.display, fontSize: 21, color: t.c.ink, letterSpacing: 0.4 }}>{BRAND}</Text>
+        {/* the same mark that is on the cup; the file is white, tinted here to suit each look */}
+        <Image aria-hidden source={require('../../assets/images/logo-mark.png')} style={{ width: 30, height: 30, tintColor: t.c.ink }} />
+        {roomy ? <Text style={{ fontFamily: t.font.display, fontSize: 21, color: t.c.ink, letterSpacing: 0.4 }}>{BRAND}</Text> : null}
       </Pressable>
     </Link>
   );
   const links = (
     <View accessibilityRole="navigation" style={{ flexDirection: 'row', alignItems: 'center', gap: 2 }}>
       <NavLink href="/build" label="Build" />
+      <NavLink href="/shop" label="Shop" />
       <NavLink href="/cart" label={cart.count ? `Cart (${cart.count})` : 'Cart'} />
       {account.user?.admin ? <NavLink href="/admin" label="Admin" /> : null}
       <NavLink href="/account" label={account.user ? 'Account' : 'Sign in'} />
